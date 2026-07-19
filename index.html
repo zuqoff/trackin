@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trackin - App Pelacak Siswa</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js for Pie Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- SweetAlert2 for beautiful, non-blocking alerts (replacing native alert) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Google Fonts: Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    },
+                    colors: {
+                        trackin: {
+                            navy: '#1e3a8a', // blue-900
+                            orange: '#f97316', // orange-500
+                            light: '#f8fafc',
+                            dark: '#0f172a'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Haptic effect class */
+        .btn-haptic:active { transform: scale(0.95); transition: transform 0.1s; }
+        
+        /* Splash Screen Transitions */
+        .splash-out { opacity: 0; pointer-events: none; transition: opacity 0.5s ease-out; }
+        .logo-anim { animation: floatLogo 2s ease-in-out infinite; }
+        
+        @keyframes floatLogo {
+            0% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-10px) scale(1.05); }
+            100% { transform: translateY(0px) scale(1); }
+        }
+
+        /* Bottom Sheet Transitions */
+        .bottom-sheet {
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bottom-sheet.open { transform: translateY(0); }
+        .overlay {
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .overlay.open { opacity: 1; pointer-events: auto; }
+
+        /* Hide elements dynamically */
+        .hidden-tab { display: none !important; }
+        
+        /* Toast Notification (Toilet) */
+        .toast-float {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 40;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-trackin-light dark:bg-trackin-dark text-slate-800 dark:text-slate-200 min-h-screen flex flex-col font-sans transition-colors duration-300">
+
+    <div id="splashScreen" class="fixed inset-0 bg-trackin-navy z-50 flex flex-col items-center justify-center transition-opacity duration-500">
+        <div class="flex-grow flex flex-col items-center justify-center">
+            <h1 class="text-6xl md:text-8xl font-bold logo-anim mb-4 tracking-tight shadow-xl shadow-navy-900 rounded-full px-4">
+                <span class="text-white">Track</span><span class="text-trackin-orange">in</span>
+            </h1>
+            <p class="text-slate-300 text-sm md:text-base mt-2">design by Zahra Ummul Qisti</p>
+            <p class="text-trackin-orange font-semibold text-lg mt-1">SMA Terpadu Baiturrahman</p>
+        </div>
+        <div class="pb-8">
+            <p class="text-slate-400 text-xs tracking-widest uppercase">built by AI</p>
+        </div>
+    </div>
+
+    <header class="bg-trackin-navy text-white p-3 md:px-6 md:py-4 shadow-md sticky top-0 z-30 flex justify-between items-center rounded-b-xl">
+        <div class="flex items-center gap-2">
+            <h2 class="text-2xl md:text-3xl font-bold tracking-tight">
+                <span class="text-white">Track</span><span class="text-trackin-orange">in</span>
+            </h2>
+        </div>
+        <div class="flex items-center gap-3 md:gap-4 text-right">
+            <div class="hidden sm:block">
+                <p id="realtimeClock" class="text-lg font-semibold text-trackin-orange">00:00:00</p>
+            </div>
+            <div class="flex flex-col items-end">
+                <p class="text-xs md:text-sm font-semibold truncate max-w-[120px] md:max-w-full">Zahra Ummul Qisti</p>
+                <p class="text-[10px] md:text-xs text-slate-300 truncate max-w-[120px] md:max-w-full">SMA Terpadu Baiturrahman</p>
+            </div>
+            <!-- Logo Sekolah (Diambil dari folder yang sama) -->
+            <div class="w-10 h-10 md:w-12 md:h-12 bg-white rounded-full p-0.5 shadow-sm overflow-hidden flex items-center justify-center flex-shrink-0">
+                <img src="logosekolahbr.jpeg" alt="Logo" class="w-full h-full object-cover rounded-full" onerror="this.src='https://placehold.co/100x100/1e3a8a/ffffff?text=SMA'">
+            </div>
+        </div>
+    </header>
+
+    <div id="toiletAlert" class="toast-float bg-red-500 text-white rounded-xl p-3 flex items-center justify-between animate-pulse-fast hidden">
+        <div class="flex items-center gap-3">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            <div class="text-sm font-medium" id="toiletAlertText"></div>
+        </div>
+        <button onclick="document.getElementById('toiletAlert').classList.add('hidden')" class="text-white hover:text-red-200">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+    </div>
+
+    <main class="flex-grow p-4 md:p-6 mb-20 md:mb-24 max-w-7xl mx-auto w-full relative">
+        <div class="sm:hidden mb-4 flex justify-center">
+            <p id="realtimeClockMobile" class="text-xl font-bold text-trackin-navy dark:text-trackin-orange bg-white dark:bg-slate-800 px-4 py-1 rounded-full shadow">00:00:00</p>
+        </div>
+
+        <!-- TAB: BERANDA -->
+        <section id="tab-beranda" class="tab-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl md:text-2xl font-bold text-trackin-navy dark:text-blue-400">Dashboard Visual</h3>
+                <button onclick="downloadCSVReport()" class="btn-haptic bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 shadow-md">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    <span class="hidden md:inline">Unduh Laporan</span> CSV
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 md:gap-4 mb-6" id="dashboardCards">
+                <!-- Cards disuntikkan via JS -->
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- List Siswa -->
+                <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-4 md:p-5">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold text-lg" id="listTitle">Siswa di Luar Kelas</h4>
+                        <button id="resetFilterBtn" onclick="filterBeranda(null)" class="hidden text-xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-300 btn-haptic transition-colors">
+                            Reset Filter
+                        </button>
+                    </div>
+                    <div id="berandaStudentList" class="space-y-2 max-h-[400px] overflow-y-auto pr-2">
+                        <!-- List Siswa Disuntikkan Via JS -->
+                    </div>
+                </div>
+
+                <!-- Chart -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-4 flex flex-col items-center justify-center">
+                    <h4 class="font-bold text-lg mb-2 w-full text-left">Distribusi Siswa</h4>
+                    <div class="w-full max-w-[250px] aspect-square relative">
+                        <canvas id="distributionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB: ABSENSI -->
+        <section id="tab-absensi" class="tab-content hidden-tab">
+            <h3 class="text-xl md:text-2xl font-bold text-trackin-navy dark:text-blue-400 mb-4">Pemeriksaan Kehadiran</h3>
+            
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-4 md:p-5 mb-4">
+                <label class="block text-sm font-medium mb-2">Pilih Kelas Mengajar</label>
+                <select id="absensiClassSelect" onchange="renderAbsensi()" class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-trackin-navy outline-none text-base">
+                    <!-- Options via JS -->
+                </select>
+            </div>
+
+            <div id="absensiActionButtons" class="flex gap-3 mb-4 hidden">
+                <button onclick="bulkChangeStatus('Kelas')" class="btn-haptic flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    Semua di Kelas
+                </button>
+                <button onclick="bulkChangeStatus('Istirahat')" class="btn-haptic flex-1 bg-trackin-orange hover:bg-orange-600 text-white py-3 rounded-xl font-semibold shadow-md flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Semua Istirahat
+                </button>
+            </div>
+
+            <div id="absensiStudentList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Siswa via JS -->
+            </div>
+            
+            <div id="absensiEmptyState" class="text-center py-10 text-slate-500 hidden">
+                Silahkan pilih kelas terlebih dahulu.
+            </div>
+        </section>
+
+        <!-- TAB: LAPOR -->
+        <section id="tab-lapor" class="tab-content hidden-tab max-w-3xl mx-auto">
+            <h3 class="text-xl md:text-2xl font-bold text-trackin-navy dark:text-blue-400 mb-2">Lapor Keberadaan Siswa</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">Gunakan fitur ini jika menemukan siswa yang berkeliaran atau untuk kepentingan dispensasi.</p>
+            
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-5 md:p-6 space-y-5">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Kelas Siswa</label>
+                    <select id="laporClassSelect" onchange="updateLaporStudentSelect()" class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-trackin-navy outline-none">
+                        <option value="">-- Pilih Kelas --</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium mb-2">Nama Siswa Lengkap</label>
+                    <select id="laporStudentSelect" disabled class="w-full p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-trackin-navy outline-none disabled:opacity-50">
+                        <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-3">Lokasi / Status Siswa Saat Ini</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="laporLokasiGrid">
+                        <!-- Disuntikkan Via JS -->
+                    </div>
+                </div>
+
+                <button onclick="submitLaporan()" id="btnSubmitLapor" disabled class="btn-haptic w-full bg-trackin-navy hover:bg-blue-800 text-white py-4 rounded-xl font-bold text-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all mt-4">
+                    Kirim Laporan
+                </button>
+            </div>
+        </section>
+
+        <!-- TAB: KELOLA -->
+        <section id="tab-kelola" class="tab-content hidden-tab">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl md:text-2xl font-bold text-trackin-navy dark:text-blue-400">Kelola Data & Sistem</h3>
+                <button onclick="toggleDarkMode()" class="btn-haptic bg-slate-200 dark:bg-slate-700 p-2 rounded-full">
+                    <svg class="w-5 h-5 hidden dark:block text-yellow-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <svg class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Kelola Kelas -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-4 border border-slate-100 dark:border-slate-700">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold text-lg">Daftar Kelas</h4>
+                        <button onclick="addKelas()" class="btn-haptic bg-trackin-navy text-white px-3 py-1.5 rounded-lg text-sm">+ Tambah</button>
+                    </div>
+                    <input type="text" id="searchKelas" onkeyup="renderKelolaKelas()" placeholder="Cari kelas..." class="w-full p-2 mb-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm">
+                    <div id="kelolaKelasList" class="space-y-2 max-h-[300px] overflow-y-auto pr-2"></div>
+                </div>
+
+                <!-- Kelola Siswa -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm p-4 border border-slate-100 dark:border-slate-700">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-bold text-lg">Daftar Siswa</h4>
+                        <div class="flex gap-2">
+                            <button onclick="dummyUploadExcel()" class="btn-haptic bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-sm flex items-center gap-1" title="Unggah Excel/CSV"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg></button>
+                            <button onclick="addSiswa()" class="btn-haptic bg-trackin-orange text-white px-3 py-1.5 rounded-lg text-sm">+ Tambah</button>
+                        </div>
+                    </div>
+                    <input type="text" id="searchSiswa" onkeyup="renderKelolaSiswa()" placeholder="Cari nama siswa..." class="w-full p-2 mb-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm">
+                    <div id="kelolaSiswaList" class="space-y-2 max-h-[300px] overflow-y-auto pr-2"></div>
+                </div>
+            </div>
+            
+            <div class="mt-6 p-4 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-200 dark:border-red-800 flex justify-between items-center">
+                <div>
+                    <h5 class="font-bold text-sm">Reset Sistem</h5>
+                    <p class="text-xs mt-1">Kembalikan data ke awal penginstalan.</p>
+                </div>
+                <button onclick="hardReset()" class="btn-haptic bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-bold">Reset Total</button>
+            </div>
+        </section>
+
+        <!-- TAB: RIWAYAT -->
+        <section id="tab-riwayat" class="tab-content hidden-tab max-w-4xl mx-auto">
+            <h3 class="text-xl md:text-2xl font-bold text-trackin-navy dark:text-blue-400 mb-4">Riwayat Mobilitas Hari Ini</h3>
+            
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 p-4 md:p-6">
+                <div id="riwayatTimeline" class="relative border-l-2 border-slate-200 dark:border-slate-700 ml-3 md:ml-4 space-y-6 pb-4">
+                    <!-- Disuntikkan JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <nav class="bg-white dark:bg-slate-900 shadow-[0_-4px_15px_-3px_rgba(0,0,0,0.1)] fixed bottom-0 w-full z-30 rounded-t-2xl border-t border-slate-100 dark:border-slate-800">
+        <div class="max-w-md md:max-w-2xl mx-auto flex justify-between px-2 py-2 md:px-6">
+            <button onclick="switchTab('beranda')" class="nav-btn btn-haptic flex flex-col items-center p-2 text-trackin-navy dark:text-blue-400 w-16 md:w-20 active">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                <span class="text-[10px] md:text-xs font-semibold">Beranda</span>
+            </button>
+            <button onclick="switchTab('absensi')" class="nav-btn btn-haptic flex flex-col items-center p-2 text-slate-400 hover:text-trackin-navy dark:hover:text-blue-400 w-16 md:w-20 transition-colors">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                <span class="text-[10px] md:text-xs font-semibold">Absensi</span>
+            </button>
+            <button onclick="switchTab('lapor')" class="nav-btn btn-haptic relative flex flex-col items-center p-2 text-slate-400 hover:text-trackin-navy dark:hover:text-blue-400 w-16 md:w-20 transition-colors">
+                <!-- Highlight center button slightly -->
+                <div class="absolute -top-4 bg-trackin-orange text-white p-3 rounded-full shadow-lg shadow-orange-500/40">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <span class="text-[10px] md:text-xs font-bold mt-7 text-trackin-orange">Lapor</span>
+            </button>
+            <button onclick="switchTab('kelola')" class="nav-btn btn-haptic flex flex-col items-center p-2 text-slate-400 hover:text-trackin-navy dark:hover:text-blue-400 w-16 md:w-20 transition-colors">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                <span class="text-[10px] md:text-xs font-semibold">Kelola</span>
+            </button>
+            <button onclick="switchTab('riwayat')" class="nav-btn btn-haptic flex flex-col items-center p-2 text-slate-400 hover:text-trackin-navy dark:hover:text-blue-400 w-16 md:w-20 transition-colors">
+                <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span class="text-[10px] md:text-xs font-semibold">Riwayat</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Overlay -->
+    <div id="bsOverlay" class="overlay fixed inset-0 bg-slate-900/50 dark:bg-slate-900/80 z-40 backdrop-blur-sm" onclick="closeBottomSheet()"></div>
+    
+    <!-- Bottom Sheet Umum -->
+    <div id="bottomSheet" class="bottom-sheet fixed bottom-0 left-0 w-full bg-white dark:bg-slate-800 z-50 rounded-t-3xl shadow-2xl pb-6 md:pb-8 max-h-[85vh] overflow-y-auto">
+        <div class="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full mx-auto my-3"></div>
+        <div class="px-6 py-2" id="bsContent">
+            <!-- Isi disuntikkan via JS -->
+        </div>
+    </div>
+
+    <script>
+        // -- Konfigurasi Kategori & Icon (Menggunakan Inline SVG estetik) --
+        const KATEGORI = {
+            "Kelas": { color: "text-emerald-600 bg-emerald-100 dark:bg-emerald-900/30", bg: "bg-emerald-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>` },
+            "Istirahat": { color: "text-yellow-600 bg-yellow-100 dark:bg-yellow-900/30", bg: "bg-yellow-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` },
+            "Toilet": { color: "text-cyan-600 bg-cyan-100 dark:bg-cyan-900/30", bg: "bg-cyan-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a2 2 0 012-2h6a2 2 0 012 2v2a2 2 0 01-2 2H9a2 2 0 01-2-2v-2zM12 14v-4m-4 0a4 4 0 018 0"></path></svg>` },
+            "UKS": { color: "text-red-600 bg-red-100 dark:bg-red-900/30", bg: "bg-red-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m-2-2h4" class="text-white drop-shadow-md"></path></svg>` },
+            "Kantin": { color: "text-orange-600 bg-orange-100 dark:bg-orange-900/30", bg: "bg-orange-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>` },
+            "Masjid": { color: "text-teal-600 bg-teal-100 dark:bg-teal-900/30", bg: "bg-teal-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3c-1.5 0-3 2-3 4.5v1h6v-1C15 5 13.5 3 12 3zM6 10v11a1 1 0 001 1h10a1 1 0 001-1V10H6zm3 11v-4a3 3 0 016 0v4H9z"></path></svg>` },
+            "Lapangan": { color: "text-green-600 bg-green-100 dark:bg-green-900/30", bg: "bg-green-600", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM12 12a3 3 0 11-6 0 3 3 0 016 0zm0 0a3 3 0 116 0 3 3 0 01-6 0z"></path></svg>` },
+            "Koridor": { color: "text-slate-600 bg-slate-200 dark:bg-slate-700 dark:text-slate-200", bg: "bg-slate-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>` },
+            "Luar sekolah": { color: "text-indigo-600 bg-indigo-100 dark:bg-indigo-900/30", bg: "bg-indigo-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` },
+            "Dispensasi": { color: "text-purple-600 bg-purple-100 dark:bg-purple-900/30", bg: "bg-purple-500", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>` },
+            "Tidak hadir": { color: "text-red-800 bg-red-200 dark:bg-red-900", bg: "bg-red-800", icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` }
+        };
+
+        const KELAS_DEFAULT = ["Kelas 10-1", "Kelas 10-2", "Kelas 11-1", "Kelas 11-2", "Kelas 12-1", "Kelas 12-2"];
+        const NAMA_DEPAN = ["Agus", "Budi", "Citra", "Dian", "Eko", "Fitri", "Galih", "Hani", "Iwan", "Joko", "Kartika", "Lina", "Muhamad", "Nina", "Oscar", "Putri", "Qori", "Rizky", "Sari", "Tono"];
+        const NAMA_BELAKANG = ["Santoso", "Wijaya", "Pratama", "Lestari", "Kusuma", "Hidayat", "Saputra", "Wahyuni", "Setiawan", "Siregar"];
+
+        // State Aplikasi
+        let appState = {
+            classes: [],
+            students: [],
+            history: [],
+            lastDate: new Date().toDateString(),
+            darkMode: false
+        };
+
+        let activeFilter = null;
+        let chartInstance = null;
+        let selectedStudentForAction = null;
+
+        function initApp() {
+            // Load dari local storage
+            const saved = localStorage.getItem('trackin_data');
+            if (saved) {
+                appState = JSON.parse(saved);
+                checkDailyReset();
+            } else {
+                generateMockData();
+            }
+
+            applyTheme();
+            
+            // Hapus splash screen
+            setTimeout(() => {
+                document.getElementById('splashScreen').classList.add('splash-out');
+                setTimeout(() => document.getElementById('splashScreen').style.display = 'none', 500);
+            }, 2000);
+
+            // Clock
+            setInterval(updateClock, 1000);
+            updateClock();
+
+            // Toilet check (every 30s)
+            setInterval(checkToiletOvertime, 30000);
+
+            // Initial Render
+            renderBeranda();
+            renderAbsensiClassDropdown();
+            renderLaporOptions();
+            checkToiletOvertime(); // Check immediately
+        }
+
+        function saveData() {
+            localStorage.setItem('trackin_data', JSON.stringify(appState));
+        }
+
+        function checkDailyReset() {
+            const today = new Date().toDateString();
+            if (appState.lastDate !== today) {
+                // Hari baru, reset semua anak ke kelas
+                appState.students.forEach(s => {
+                    s.status = "Kelas";
+                    s.timestamp = Date.now();
+                });
+                appState.history = [];
+                addHistory("Sistem", "Reset Harian: Semua siswa dikembalikan ke Kelas.");
+                appState.lastDate = today;
+                saveData();
+                Swal.fire({
+                    title: 'Hari Baru!',
+                    text: 'Status seluruh siswa telah di-reset ke "Kelas".',
+                    icon: 'info',
+                    confirmButtonColor: '#1e3a8a'
+                });
+            }
+        }
+
+        function generateMockData() {
+            appState.classes = [...KELAS_DEFAULT];
+            appState.students = [];
+            let idCounter = 1;
+
+            appState.classes.forEach(kelas => {
+                let names = [];
+                for(let i=0; i<10; i++) {
+                    let d = NAMA_DEPAN[Math.floor(Math.random()*NAMA_DEPAN.length)];
+                    let b = NAMA_BELAKANG[Math.floor(Math.random()*NAMA_BELAKANG.length)];
+                    let namaLengkap = d + " " + b;
+                    // pastikan unik dalam kelas (simple check)
+                    names.push(namaLengkap);
+                }
+                names.sort(); // Urut abjad
+                
+                names.forEach(nama => {
+                    appState.students.push({
+                        id: 'S' + idCounter++,
+                        name: nama,
+                        className: kelas,
+                        status: "Kelas",
+                        timestamp: Date.now()
+                    });
+                });
+            });
+
+            // Set simulasi sebaran
+            let randomStudents = shuffle([...appState.students]);
+            
+            // 2 Anak overtime di toilet
+            if (randomStudents.length > 2) {
+                randomStudents[0].status = "Toilet";
+                randomStudents[0].timestamp = Date.now() - (22 * 60 * 1000); // 22 mins ago
+                addHistory(randomStudents[0].name, "berada di Toilet");
+
+                randomStudents[1].status = "Toilet";
+                randomStudents[1].timestamp = Date.now() - (25 * 60 * 1000);
+                addHistory(randomStudents[1].name, "berada di Toilet");
+            }
+            
+            // Beberapa sebar acak
+            const catKeys = Object.keys(KATEGORI).filter(k => k !== "Kelas" && k !== "Toilet");
+            for(let i=2; i<12; i++) {
+                if(randomStudents[i]) {
+                    let randomCat = catKeys[Math.floor(Math.random()*catKeys.length)];
+                    randomStudents[i].status = randomCat;
+                    randomStudents[i].timestamp = Date.now() - (Math.random() * 30 * 60 * 1000);
+                    addHistory(randomStudents[i].name, `berada di ${randomCat}`);
+                }
+            }
+
+            saveData();
+        }
+
+        function shuffle(array) {
+            let currentIndex = array.length,  randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function addHistory(name, action) {
+            const time = new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+            appState.history.unshift({ time: time, text: `<b>${name}</b> ${action}` });
+            if(appState.history.length > 50) appState.history.pop(); // limit 50
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('realtimeClock').innerText = timeStr;
+            document.getElementById('realtimeClockMobile').innerText = timeStr;
+        }
+
+        function toggleDarkMode() {
+            appState.darkMode = !appState.darkMode;
+            applyTheme();
+            saveData();
+            if(chartInstance) updateChartColors();
+        }
+
+        function applyTheme() {
+            if (appState.darkMode) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        function switchTab(tabId) {
+            // Update buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-trackin-navy', 'dark:text-blue-400', 'active');
+                btn.classList.add('text-slate-400');
+                // Lapor special center button handling
+                if(btn.querySelector('.absolute')) {
+                     btn.querySelector('span').classList.remove('text-trackin-navy');
+                }
+            });
+            event.currentTarget.classList.remove('text-slate-400');
+            event.currentTarget.classList.add('text-trackin-navy', 'dark:text-blue-400', 'active');
+
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden-tab'));
+            // Show target
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden-tab');
+
+            // Trigger specific renders
+            if(tabId === 'beranda') {
+                renderBeranda();
+                checkToiletOvertime();
+            }
+            if(tabId === 'absensi') renderAbsensi();
+            if(tabId === 'kelola') {
+                renderKelolaKelas();
+                renderKelolaSiswa();
+            }
+            if(tabId === 'riwayat') renderRiwayat();
+        }
+
+        function formatTimeAgo(timestamp) {
+            const diffMin = Math.floor((Date.now() - timestamp) / 60000);
+            if(diffMin < 1) return 'Baru saja';
+            if(diffMin < 60) return `${diffMin} mnt lalu`;
+            const diffJam = Math.floor(diffMin / 60);
+            return `${diffJam} jam lalu`;
+        }
+
+        function renderBeranda() {
+            // Hitung statistik
+            let stats = {};
+            Object.keys(KATEGORI).forEach(k => stats[k] = 0);
+            appState.students.forEach(s => {
+                if(stats[s.status] !== undefined) stats[s.status]++;
+            });
+
+            // Render Cards
+            const cardsContainer = document.getElementById('dashboardCards');
+            cardsContainer.innerHTML = '';
+            
+            Object.keys(KATEGORI).forEach(kat => {
+                const count = stats[kat];
+                const conf = KATEGORI[kat];
+                const activeClass = activeFilter === kat ? 'ring-4 ring-trackin-navy dark:ring-blue-400 transform scale-105' : 'hover:scale-105';
+                
+                cardsContainer.innerHTML += `
+                    <div onclick="filterBeranda('${kat}')" class="btn-haptic bg-white dark:bg-slate-800 rounded-[1.5rem] p-4 shadow-sm border border-slate-100 dark:border-slate-700 flex flex-col items-center justify-center cursor-pointer transition-all duration-200 ${activeClass}">
+                        <div class="text-2xl md:text-3xl font-black mb-1 ${count > 0 ? conf.color.split(' ')[0] : 'text-slate-400'}">${count}</div>
+                        <div class="w-10 h-10 md:w-12 md:h-12 rounded-full ${conf.color} flex items-center justify-center mb-2 shadow-inner">
+                            ${conf.icon}
+                        </div>
+                        <div class="text-[10px] md:text-xs font-semibold text-center leading-tight uppercase tracking-wide">${kat}</div>
+                    </div>
+                `;
+            });
+
+            renderBerandaList();
+            renderChart(stats);
+        }
+
+        function filterBeranda(kat) {
+            activeFilter = activeFilter === kat ? null : kat; // Toggle
+            const btnReset = document.getElementById('resetFilterBtn');
+            const title = document.getElementById('listTitle');
+            
+            if(activeFilter) {
+                btnReset.classList.remove('hidden');
+                title.innerText = `Siswa di: ${activeFilter}`;
+            } else {
+                btnReset.classList.add('hidden');
+                title.innerText = `Siswa di Luar Kelas`;
+            }
+            renderBeranda(); // re-render to update card borders
+        }
+
+        function renderBerandaList() {
+            const listContainer = document.getElementById('berandaStudentList');
+            listContainer.innerHTML = '';
+
+            let filtered = appState.students.filter(s => {
+                if(activeFilter) return s.status === activeFilter;
+                return s.status !== 'Kelas' && s.status !== 'Istirahat';
+            });
+
+            // Urutkan berdasarkan waktu terlama
+            filtered.sort((a,b) => a.timestamp - b.timestamp);
+
+            if(filtered.length === 0) {
+                listContainer.innerHTML = `<div class="text-center py-8 text-slate-400 italic">Tidak ada siswa dalam kategori ini.</div>`;
+                return;
+            }
+
+            filtered.forEach(s => {
+                const conf = KATEGORI[s.status];
+                listContainer.innerHTML += `
+                    <div onclick="openStudentAction('${s.id}', 'beranda')" class="btn-haptic flex items-center justify-between p-3 md:p-4 bg-slate-50 dark:bg-slate-900/50 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 cursor-pointer transition-colors">
+                        <div>
+                            <p class="font-semibold text-sm md:text-base">${s.name}</p>
+                            <p class="text-xs text-slate-500">${s.className}</p>
+                        </div>
+                        <div class="flex items-center gap-3 text-right">
+                            <div class="flex flex-col items-end">
+                                <span class="text-[10px] md:text-xs font-bold px-2 py-0.5 rounded-full ${conf.color}">${s.status}</span>
+                                <span class="text-[10px] text-slate-400 mt-1">${formatTimeAgo(s.timestamp)}</span>
+                            </div>
+                            <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderChart(stats) {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            
+            const labels = Object.keys(stats).filter(k => stats[k] > 0);
+            const data = labels.map(k => stats[k]);
+            const total = appState.students.length;
+            
+            // Map colors from KATEGORI
+            const getBgColor = (kat) => {
+                const tailwindBg = KATEGORI[kat].bg;
+                const colors = {
+                    'bg-emerald-500': '#10b981', 'bg-yellow-500': '#eab308', 'bg-cyan-500': '#06b6d4',
+                    'bg-red-500': '#ef4444', 'bg-orange-500': '#f97316', 'bg-teal-500': '#14b8a6',
+                    'bg-green-600': '#16a34a', 'bg-slate-500': '#64748b', 'bg-indigo-500': '#6366f1',
+                    'bg-purple-500': '#a855f7', 'bg-red-800': '#991b1b'
+                };
+                return colors[tailwindBg] || '#94a3b8';
+            };
+            const bgColors = labels.map(k => getBgColor(k));
+
+            if(chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: bgColors,
+                        borderWidth: appState.darkMode ? 2 : 2,
+                        borderColor: appState.darkMode ? '#1e293b' : '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let val = context.raw;
+                                    let pct = Math.round((val / total) * 100);
+                                    return ` ${val} Siswa (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartColors() {
+            if(chartInstance) {
+                chartInstance.data.datasets[0].borderColor = appState.darkMode ? '#1e293b' : '#ffffff';
+                chartInstance.update();
+            }
+        }
+
+        function checkToiletOvertime() {
+            // Hanya muncul jika di tab beranda
+            if(document.getElementById('tab-beranda').classList.contains('hidden-tab')) return;
+
+            const now = Date.now();
+            const overtimes = appState.students.filter(s => s.status === 'Toilet' && (now - s.timestamp) > 20 * 60 * 1000);
+            
+            const alertBox = document.getElementById('toiletAlert');
+            if(overtimes.length > 0) {
+                let text = overtimes.length === 1 ? 
+                    `<b>${overtimes[0].name}</b> (${overtimes[0].className}) di toilet > 20 mnt!` : 
+                    `<b>${overtimes.length} Siswa</b> berada di toilet lebih dari 20 menit!`;
+                
+                document.getElementById('toiletAlertText').innerHTML = text;
+                alertBox.classList.remove('hidden');
+            } else {
+                alertBox.classList.add('hidden');
+            }
+        }
+
+        function downloadCSVReport() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Nama,Kelas,Status,Waktu Terakhir\n";
+            
+            appState.students.forEach(s => {
+                let dateStr = new Date(s.timestamp).toLocaleString('id-ID');
+                csvContent += `"${s.name}","${s.className}","${s.status}","${dateStr}"\n`;
+            });
+
+            var encodedUri = encodeURI(csvContent);
+            var link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Laporan_Trackin_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link); 
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function openBottomSheet(htmlContent) {
+            document.getElementById('bsContent').innerHTML = htmlContent;
+            document.getElementById('bsOverlay').classList.add('open');
+            document.getElementById('bottomSheet').classList.add('open');
+        }
+
+        function closeBottomSheet() {
+            document.getElementById('bsOverlay').classList.remove('open');
+            document.getElementById('bottomSheet').classList.remove('open');
+        }
+
+        function openStudentAction(studentId, sourceTab) {
+            selectedStudentForAction = appState.students.find(s => s.id === studentId);
+            if(!selectedStudentForAction) return;
+
+            let s = selectedStudentForAction;
+            let html = `
+                <div class="text-center mb-6">
+                    <h3 class="font-bold text-xl">${s.name}</h3>
+                    <p class="text-sm text-slate-500">${s.className} • Saat ini: <span class="font-bold text-trackin-orange">${s.status}</span></p>
+                </div>
+            `;
+
+            if(sourceTab === 'beranda') {
+                html += `
+                    <button onclick="changeStatus('${s.id}', 'Kelas')" class="btn-haptic w-full bg-trackin-navy hover:bg-blue-800 text-white py-4 rounded-xl font-bold text-lg shadow-lg flex items-center justify-center gap-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                        Sudah Kembali ke Kelas
+                    </button>
+                `;
+            } else if (sourceTab === 'absensi') {
+                const opsiAbsensi = ['Kelas', 'Toilet', 'UKS', 'Istirahat', 'Dispensasi', 'Tidak hadir'];
+                html += `<div class="grid grid-cols-2 gap-3">`;
+                opsiAbsensi.forEach(kat => {
+                    const conf = KATEGORI[kat];
+                    html += `
+                        <button onclick="changeStatus('${s.id}', '${kat}')" class="btn-haptic flex items-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+                            <div class="w-8 h-8 rounded-full ${conf.color} flex items-center justify-center shrink-0">
+                                ${conf.icon}
+                            </div>
+                            <span class="font-semibold text-sm truncate">${kat}</span>
+                        </button>
+                    `;
+                });
+                html += `</div>`;
+            }
+
+            openBottomSheet(html);
+        }
+
+        function changeStatus(id, newStatus) {
+            let student = appState.students.find(s => s.id === id);
+            if(student && student.status !== newStatus) {
+                student.status = newStatus;
+                student.timestamp = Date.now();
+                
+                let actionText = newStatus === 'Kelas' ? 'kembali ke Kelas' : `dipindahkan ke ${newStatus}`;
+                addHistory(student.name, actionText);
+                saveData();
+
+                // Re-render active tab
+                if(!document.getElementById('tab-beranda').classList.contains('hidden-tab')) renderBeranda();
+                if(!document.getElementById('tab-absensi').classList.contains('hidden-tab')) renderAbsensi();
+            }
+            closeBottomSheet();
+            
+            // Optional Haptic fallback (if supported)
+            if(navigator.vibrate) navigator.vibrate(50);
+        }
+
+        function renderAbsensiClassDropdown() {
+            const select = document.getElementById('absensiClassSelect');
+            select.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            appState.classes.sort().forEach(c => {
+                select.innerHTML += `<option value="${c}">${c}</option>`;
+            });
+        }
+
+        function renderAbsensi() {
+            const className = document.getElementById('absensiClassSelect').value;
+            const container = document.getElementById('absensiStudentList');
+            const emptyState = document.getElementById('absensiEmptyState');
+            const actionBtns = document.getElementById('absensiActionButtons');
+
+            if(!className) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                actionBtns.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            actionBtns.classList.remove('hidden');
+            container.innerHTML = '';
+
+            let studentsInClass = appState.students.filter(s => s.className === className);
+            studentsInClass.sort((a,b) => a.name.localeCompare(b.name));
+
+            studentsInClass.forEach(s => {
+                const conf = KATEGORI[s.status];
+                container.innerHTML += `
+                    <div onclick="openStudentAction('${s.id}', 'absensi')" class="btn-haptic relative overflow-hidden bg-white dark:bg-slate-800 p-4 rounded-[1.25rem] shadow-sm border border-slate-200 dark:border-slate-700 flex items-center justify-between cursor-pointer">
+                        <div class="absolute left-0 top-0 bottom-0 w-2 ${conf.bg}"></div>
+                        <div class="pl-2">
+                            <h4 class="font-bold text-sm md:text-base leading-tight">${s.name}</h4>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-[10px] md:text-xs font-bold px-2 py-0.5 rounded-md ${conf.color}">${s.status}</span>
+                            </div>
+                        </div>
+                        <div class="text-[10px] text-slate-400 text-right">
+                            ${new Date(s.timestamp).toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function bulkChangeStatus(status) {
+            const className = document.getElementById('absensiClassSelect').value;
+            if(!className) return;
+
+            Swal.fire({
+                title: `Ubah Semua ke ${status}?`,
+                text: `Semua siswa di ${className} akan diubah statusnya menjadi ${status}.`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: status === 'Kelas' ? '#10b981' : '#f97316',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Ubah!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    appState.students.forEach(s => {
+                        if(s.className === className && s.status !== status) {
+                            s.status = status;
+                            s.timestamp = Date.now();
+                        }
+                    });
+                    addHistory(`Seluruh ${className}`, `diubah menjadi ${status}`);
+                    saveData();
+                    renderAbsensi();
+                    Swal.fire('Berhasil!', 'Status berhasil diperbarui.', 'success');
+                }
+            });
+        }
+
+        let selectedLaporLocation = null;
+
+        function renderLaporOptions() {
+            // Dropdown kelas
+            const selectKelas = document.getElementById('laporClassSelect');
+            selectKelas.innerHTML = '<option value="">-- Pilih Kelas --</option>';
+            appState.classes.sort().forEach(c => selectKelas.innerHTML += `<option value="${c}">${c}</option>`);
+
+            // Grid Lokasi (Kecuali Kelas, Istirahat)
+            const grid = document.getElementById('laporLokasiGrid');
+            grid.innerHTML = '';
+            const laporCats = Object.keys(KATEGORI).filter(k => !['Kelas', 'Istirahat', 'Tidak hadir'].includes(k));
+            
+            laporCats.forEach(kat => {
+                const conf = KATEGORI[kat];
+                grid.innerHTML += `
+                    <div id="loc-${kat.replace(/\s/g, '')}" onclick="selectLaporLocation('${kat}')" class="loc-card btn-haptic flex flex-col items-center justify-center p-3 border-2 border-slate-100 dark:border-slate-700 rounded-xl cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition-all">
+                        <div class="w-10 h-10 rounded-full ${conf.color} flex items-center justify-center mb-2">
+                            ${conf.icon}
+                        </div>
+                        <span class="text-xs font-bold text-center">${kat}</span>
+                    </div>
+                `;
+            });
+        }
+
+        function updateLaporStudentSelect() {
+            const className = document.getElementById('laporClassSelect').value;
+            const selectSiswa = document.getElementById('laporStudentSelect');
+            
+            if(!className) {
+                selectSiswa.innerHTML = '<option value="">-- Pilih Kelas Terlebih Dahulu --</option>';
+                selectSiswa.disabled = true;
+                checkLaporValidity();
+                return;
+            }
+
+            selectSiswa.disabled = false;
+            selectSiswa.innerHTML = '<option value="">-- Pilih Nama Siswa --</option>';
+            
+            let students = appState.students.filter(s => s.className === className).sort((a,b) => a.name.localeCompare(b.name));
+            students.forEach(s => {
+                selectSiswa.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+            });
+            checkLaporValidity();
+        }
+
+        function selectLaporLocation(loc) {
+            selectedLaporLocation = loc;
+            document.querySelectorAll('.loc-card').forEach(el => {
+                el.classList.remove('border-trackin-navy', 'dark:border-blue-400', 'bg-blue-50', 'dark:bg-blue-900/20');
+                el.classList.add('border-slate-100', 'dark:border-slate-700');
+            });
+            const selEl = document.getElementById(`loc-${loc.replace(/\s/g, '')}`);
+            selEl.classList.remove('border-slate-100', 'dark:border-slate-700');
+            selEl.classList.add('border-trackin-navy', 'dark:border-blue-400', 'bg-blue-50', 'dark:bg-blue-900/20');
+            checkLaporValidity();
+        }
+
+        function checkLaporValidity() {
+            const btn = document.getElementById('btnSubmitLapor');
+            const studentId = document.getElementById('laporStudentSelect').value;
+            if(studentId && selectedLaporLocation) {
+                btn.disabled = false;
+            } else {
+                btn.disabled = true;
+            }
+        }
+
+        // Event listener tambahan untuk dropdown nama siswa
+        document.getElementById('laporStudentSelect').addEventListener('change', checkLaporValidity);
+
+        function submitLaporan() {
+            const studentId = document.getElementById('laporStudentSelect').value;
+            const student = appState.students.find(s => s.id === studentId);
+            
+            if(!student || !selectedLaporLocation) return;
+
+            Swal.fire({
+                title: 'Konfirmasi Laporan',
+                html: `Laporkan keberadaan <br><b>${student.name}</b> di <b>${selectedLaporLocation}</b>?`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#1e3a8a',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Ya, Lapor!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    student.status = selectedLaporLocation;
+                    student.timestamp = Date.now();
+                    addHistory(student.name, `dilaporkan berada di ${selectedLaporLocation}`);
+                    saveData();
+
+                    Swal.fire('Terkirim!', 'Laporan berhasil dicatat.', 'success');
+                    
+                    // Reset Form
+                    document.getElementById('laporClassSelect').value = '';
+                    updateLaporStudentSelect();
+                    selectedLaporLocation = null;
+                    document.querySelectorAll('.loc-card').forEach(el => {
+                        el.classList.remove('border-trackin-navy', 'dark:border-blue-400', 'bg-blue-50', 'dark:bg-blue-900/20');
+                        el.classList.add('border-slate-100', 'dark:border-slate-700');
+                    });
+                    checkLaporValidity();
+                }
+            });
+        }
+
+        function renderKelolaKelas() {
+            const search = document.getElementById('searchKelas').value.toLowerCase();
+            const container = document.getElementById('kelolaKelasList');
+            container.innerHTML = '';
+            
+            let filtered = appState.classes.filter(c => c.toLowerCase().includes(search)).sort();
+            
+            filtered.forEach(c => {
+                const count = appState.students.filter(s => s.className === c).length;
+                container.innerHTML += `
+                    <div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-700">
+                        <div>
+                            <span class="font-bold text-sm">${c}</span>
+                            <span class="text-xs text-slate-500 ml-2">(${count} Siswa)</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="editKelas('${c}')" class="text-blue-500 hover:text-blue-700"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                            <button onclick="deleteKelas('${c}')" class="text-red-500 hover:text-red-700"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderKelolaSiswa() {
+            const search = document.getElementById('searchSiswa').value.toLowerCase();
+            const container = document.getElementById('kelolaSiswaList');
+            container.innerHTML = '';
+            
+            let filtered = appState.students.filter(s => s.name.toLowerCase().includes(search)).sort((a,b) => a.name.localeCompare(b.name));
+            
+            // Limit view to 50 for performance if no search
+            const displayList = search ? filtered : filtered.slice(0, 50);
+
+            displayList.forEach(s => {
+                container.innerHTML += `
+                    <div class="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-700">
+                        <div class="truncate pr-2">
+                            <span class="font-bold text-sm block truncate">${s.name}</span>
+                            <span class="text-xs text-slate-500 block">${s.className}</span>
+                        </div>
+                        <div class="flex gap-2 shrink-0">
+                            <button onclick="editSiswa('${s.id}')" class="text-blue-500 hover:text-blue-700"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg></button>
+                            <button onclick="deleteSiswa('${s.id}')" class="text-red-500 hover:text-red-700"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                        </div>
+                    </div>
+                `;
+            });
+            if(!search && filtered.length > 50) {
+                container.innerHTML += `<div class="text-xs text-center text-slate-400 py-2">Menampilkan 50 data. Gunakan pencarian untuk mencari siswa.</div>`;
+            }
+        }
+
+        // Fungsi dummy/Swal untuk Kelola
+        function addKelas() {
+            Swal.fire({
+                title: 'Tambah Kelas',
+                input: 'text',
+                inputPlaceholder: 'Nama Kelas (ex: Kelas 10-3)',
+                showCancelButton: true,
+                confirmButtonText: 'Simpan',
+                inputValidator: (value) => { if (!value) return 'Nama kelas tidak boleh kosong!' }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    appState.classes.push(result.value);
+                    saveData(); renderKelolaKelas(); renderAbsensiClassDropdown(); renderLaporOptions();
+                    Swal.fire('Tersimpan!', '', 'success');
+                }
+            });
+        }
+        function deleteKelas(name) {
+            const hasStudents = appState.students.some(s => s.className === name);
+            if(hasStudents) {
+                Swal.fire('Gagal!', 'Kosongkan atau pindahkan siswa dari kelas ini terlebih dahulu.', 'error'); return;
+            }
+            Swal.fire({ title: 'Hapus Kelas?', text: `Hapus ${name}?`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Hapus' }).then((res) => {
+                if(res.isConfirmed) {
+                    appState.classes = appState.classes.filter(c => c !== name);
+                    saveData(); renderKelolaKelas(); renderAbsensiClassDropdown(); renderLaporOptions();
+                }
+            });
+        }
+        function editKelas(oldName) {
+            Swal.fire({
+                title: 'Edit Kelas', input: 'text', inputValue: oldName, showCancelButton: true, confirmButtonText: 'Simpan'
+            }).then((res) => {
+                if(res.isConfirmed && res.value) {
+                    appState.classes = appState.classes.map(c => c === oldName ? res.value : c);
+                    appState.students.forEach(s => { if(s.className === oldName) s.className = res.value; });
+                    saveData(); renderKelolaKelas(); renderKelolaSiswa(); renderAbsensiClassDropdown(); renderLaporOptions();
+                }
+            });
+        }
+
+        function addSiswa() {
+            let options = '';
+            appState.classes.forEach(c => options += `<option value="${c}">${c}</option>`);
+            Swal.fire({
+                title: 'Tambah Siswa',
+                html: `
+                    <input id="swal-input1" class="swal2-input" placeholder="Nama Lengkap">
+                    <select id="swal-input2" class="swal2-input">${options}</select>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                preConfirm: () => {
+                    return [ document.getElementById('swal-input1').value, document.getElementById('swal-input2').value ]
+                }
+            }).then((res) => {
+                if(res.isConfirmed && res.value[0]) {
+                    appState.students.push({
+                        id: 'S' + Date.now(), name: res.value[0], className: res.value[1], status: 'Kelas', timestamp: Date.now()
+                    });
+                    saveData(); renderKelolaSiswa(); Swal.fire('Tersimpan', '', 'success');
+                }
+            });
+        }
+        function deleteSiswa(id) {
+            Swal.fire({ title: 'Hapus Siswa?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33', confirmButtonText: 'Hapus' }).then((res) => {
+                if(res.isConfirmed) {
+                    appState.students = appState.students.filter(s => s.id !== id);
+                    saveData(); renderKelolaSiswa();
+                }
+            });
+        }
+        function editSiswa(id) {
+            let s = appState.students.find(x => x.id === id);
+            let options = '';
+            appState.classes.forEach(c => options += `<option value="${c}" ${c===s.className?'selected':''}>${c}</option>`);
+            Swal.fire({
+                title: 'Edit Siswa',
+                html: `
+                    <input id="swal-input1" class="swal2-input" value="${s.name}">
+                    <select id="swal-input2" class="swal2-input">${options}</select>
+                `,
+                showCancelButton: true,
+                preConfirm: () => [ document.getElementById('swal-input1').value, document.getElementById('swal-input2').value ]
+            }).then((res) => {
+                if(res.isConfirmed && res.value[0]) {
+                    s.name = res.value[0]; s.className = res.value[1];
+                    saveData(); renderKelolaSiswa();
+                }
+            });
+        }
+        function dummyUploadExcel() {
+            Swal.fire('Fitur Segera Hadir', 'Fitur upload CSV/Excel memerlukan konfigurasi server atau library parsing khusus.', 'info');
+        }
+
+        function hardReset() {
+            Swal.fire({
+                title: 'Reset Total Sistem?',
+                text: "Semua data akan dihapus dan dikembalikan ke data awal dummy. Tidak bisa di-undo!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: 'Ya, Reset Total!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    localStorage.removeItem('trackin_data');
+                    location.reload();
+                }
+            });
+        }
+
+        function renderRiwayat() {
+            const container = document.getElementById('riwayatTimeline');
+            container.innerHTML = '';
+
+            if(appState.history.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-400 py-10">Belum ada riwayat mobilitas hari ini.</div>`;
+                return;
+            }
+
+            appState.history.forEach((h, index) => {
+                // Color dots alternating
+                const dotColor = index % 2 === 0 ? 'bg-trackin-navy dark:bg-blue-500' : 'bg-trackin-orange';
+                container.innerHTML += `
+                    <div class="relative">
+                        <div class="absolute -left-[1.4rem] md:-left-[1.65rem] top-1 w-4 h-4 rounded-full ${dotColor} border-4 border-white dark:border-slate-800 shadow-sm"></div>
+                        <div class="bg-slate-50 dark:bg-slate-900 rounded-xl p-3 border border-slate-100 dark:border-slate-700">
+                            <span class="text-xs font-bold text-slate-400 block mb-1">${h.time}</span>
+                            <p class="text-sm">${h.text}</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // Inisialisasi saat window load
+        window.onload = initApp;
+
+    </script>
+</body>
+</html>
